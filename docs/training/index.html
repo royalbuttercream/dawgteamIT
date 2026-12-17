@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website editor practice | Lambda Xi</title>
+<meta name="robots" content="noindex">
+<script>
+/* Pre-paint theme: apply the stored choice before the first frame to avoid a flash. */
+(function () {
+  var c; try { c = localStorage.getItem('lambdaxi-theme') || 'system'; } catch (e) { c = 'system'; }
+  var dark = c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme-choice', c);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Libre+Franklin:wght@400;600;700&family=Archivo+Black&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="icon" href="../assets/images/shared/omega-psi-phi-crest.png">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--font-body);overflow-x:clip}
+h1,h2,h3{font-family:var(--font-heading);line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top{padding:20px 16px 12px;max-width:1240px;margin:auto}
+.top h1{font-size:clamp(28px,4vw,40px)}
+.top p{margin:6px 0 0;color:var(--muted);max-width:70ch}
+.mocknote{font-size:13px;color:var(--muted)}
+.steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:14px 0 0}
+.steps li{border:1px solid var(--rule-soft);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--muted)}
+.steps li.now{border-color:var(--accent);color:var(--fg);font-weight:600}
+.steps li.done{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.steps li.done::before{content:"\2713  "}
+.wrap{max-width:1240px;margin:auto;padding:0 16px 32px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--panel);border:1px solid var(--rule-soft);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:560px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--rule-soft);font-size:14px;color:var(--muted)}
+.bar b{color:var(--fg)}
+.bar .sp{flex:1}
+.editor{display:grid;grid-template-columns:150px minmax(0,1fr);flex:1}
+@media(max-width:520px){.editor{grid-template-columns:minmax(0,1fr)}.side{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--rule-soft)}}
+.side{border-right:1px solid var(--rule-soft);padding:10px 8px}
+.side button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;min-height:44px;white-space:nowrap}
+.side button[aria-current=true]{background:var(--accent-soft);font-weight:600;color:var(--accent)}
+.main{padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row h2{font-size:24px;flex:1}
+.btn{border:1px solid var(--rule-soft);background:var(--panel);border-radius:999px;padding:9px 18px;min-height:44px;font-weight:600}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.del{color:var(--fg);border-color:var(--rule)}
+.btn:disabled{opacity:.5;cursor:default}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--rule-soft);border-radius:10px}
+.list li+li{border-top:1px solid var(--rule-soft)}
+.list button{display:flex;gap:12px;width:100%;text-align:left;border:0;background:none;padding:12px 14px;min-height:44px;align-items:baseline}
+.list button:hover{background:var(--accent-soft)}
+.list .t{flex:1;font-weight:600}
+.list .m{font-size:14px;color:var(--muted)}
+form{display:grid;gap:14px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+label small{font-weight:400;color:var(--muted)}
+input,select,textarea{font-size:16px;border:1px solid var(--rule-soft);border-radius:8px;padding:10px 12px;background:var(--panel);min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.status{border-radius:10px;padding:12px 14px;font-size:14px;background:var(--accent-soft)}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.prog{height:6px;border-radius:3px;background:var(--rule-soft);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--brand-gold);transition:width .25s linear}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.signin{margin:auto;max-width:380px;padding:32px 16px;display:grid;gap:14px;text-align:center}
+.mail{border:1px solid var(--rule-soft);border-radius:10px;padding:14px;text-align:left;font-size:14px}
+.mail b{display:block;font-size:15px}
+/* site preview */
+.site{background:var(--bg);color:var(--fg);flex:1}
+.site header{background:var(--brand-purple);color:var(--on-brand);padding:14px 18px;display:flex;align-items:center;gap:10px}
+.site header b{font-family:var(--font-heading);font-size:18px}
+.site header span{margin-left:auto;font-size:13px;color:var(--on-brand-muted)}
+.site nav{background:var(--brand-purple-2);display:flex;gap:16px;padding:8px 18px;font-size:13px;color:var(--on-brand-muted);flex-wrap:wrap;row-gap:4px}
+.site nav a{color:inherit;text-decoration:none;white-space:nowrap}
+.site nav a.on{color:var(--brand-gold-text);font-weight:600}
+.site section{padding:20px 18px}
+.site h2{font-size:26px;margin-bottom:12px}
+.ev{display:flex;gap:14px;border:1px solid var(--rule-soft);background:var(--panel);border-radius:12px;padding:12px;margin-bottom:10px}
+.tile{flex:none;width:64px;border-radius:10px;background:var(--brand-purple);color:var(--on-brand);text-align:center;padding:8px 0;font-size:12px;text-transform:uppercase}
+.tile b{display:block;font-size:24px;font-family:var(--font-display);color:var(--brand-gold-text);line-height:1.1}
+.ev h3{font-size:18px}
+.ev p{margin:2px 0;font-size:14px;color:var(--muted)}
+.pill{display:inline-block;background:var(--ok-soft);color:var(--ok);border-radius:999px;font-size:12px;padding:1px 10px;font-weight:600}
+.off{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.off div{border:1px solid var(--rule-soft);background:var(--panel);border-radius:12px;padding:12px}
+.off small{display:block;color:var(--muted);font-size:12px}
+.news a{color:var(--link);font-weight:600}
+.flash{animation:fl 1.6s ease-out}
+@keyframes fl{from{background:var(--warn-soft)}to{background:var(--panel)}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.empty{color:var(--muted);font-size:14px}
+.foot{max-width:1240px;margin:auto;padding:0 16px 32px;font-size:14px;color:var(--muted)}
+.foot h2{font-size:22px;color:var(--fg);margin:4px 0 8px}
+.foot ul{margin:0;padding-left:20px;max-width:75ch}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Website editor practice</h1>
+  <p>Practise updating the chapter website the way officers will after the move: sign in from the invitation, pick what to change, fill in the form, save. The right side shows the site updating.</p>
+  <p class="mocknote">Practice copy with simplified screens. The real editor (Pages CMS) differs in detail. Nothing here changes the real site, and nothing you type leaves this page.</p>
+  <ol class="steps" id="steps"></ol>
+</div>
+
+<div class="wrap">
+  <div class="pane" aria-label="Editor">
+    <div class="bar"><b>Content editor</b><span class="sp"></span><span id="who">Not signed in</span></div>
+    <div id="ed" style="flex:1;display:flex;flex-direction:column"></div>
+  </div>
+  <div class="pane" aria-label="Site preview">
+    <div class="bar"><b>lambdaxi1911.com</b><span class="sp"></span><span id="build">Live</span></div>
+    <div class="site" id="site"></div>
+  </div>
+</div>
+
+<div class="foot">
+  <h2>What to remember</h2>
+  <ul>
+    <li>You get an email invitation once. After that, sign in at the editor's address with the same email.</li>
+    <li>Saving publishes. The site rebuilds in about a minute; refresh the page to see it.</li>
+    <li>Dates are Korea time. Leave the end blank for a single-day event.</li>
+    <li>Made a mistake? Fix it and save again, or tell the IT lead: every save is recorded and can be reversed.</li>
+    <li>Photos and page layout stay with the IT lead. Send new photos to the chapter Google Drive.</li>
+  </ul>
+</div>
+
+<script>
+{
+const STEPS=['Open the invitation','Pick Events','Add an event','Save','See it on the site'];
+const PAGES={achievementWeek:'Achievement Week',ylc:'Youth Leadership Conference',allStar:'All-Star game',anniversary:'50th Anniversary',nye:'New Year\'s Eve',scholarships:'Scholarships',events:'Events page only'};
+const fresh=()=>({signed:false,col:null,edit:null,done:[],built:0,
+ events:[
+  {title:'New Year\'s Eve Party at Dragon Hill Lodge',start:'2025-12-31',time:'20:00',end:'2026-01-01',place:'Dragon Hill Lodge, Yongsan',summary:'Children\'s party, adults\' party with the midnight balloon drop, midnight breakfast buffet.',page:'nye',status:''},
+  {title:'Scholarship applications open',start:'2027-02-01',time:'',end:'2027-05-01',place:'Online and by PDF',summary:'Future Leaders Scholarship ($2,500, three students) and the Bro. Carl Reed Scholarship ($3,000, one student, HBCU-bound).',page:'scholarships',status:'open'},
+  {title:'50th Anniversary weekend',start:'2027-04-30',time:'',end:'2027-05-02',place:'Republic of Korea',summary:'Five decades of Lambda Xi on the Peninsula. Program and venue to follow.',page:'anniversary',status:''}],
+ officers:[['Basileus','Charlesvester Wims'],['Immediate Past Basileus','Eugene Gibbs'],['Vice Basileus','Marcus Shepard'],['Keeper of Records and Seal','Dwight Williams'],['Keeper of Finance','Terrence Settle'],['Keeper of Peace','Brandon Spencer'],['Chaplain','Troy Warren'],['Editor to the Oracle','Michael Robinson']].map(([role,name])=>({role,name})),
+ news:[{title:'Omega Year 2026 Newsletters (Nov 2025 to Oct 2026)',link:'',date:'2026-10-31'},{title:'Omega Year 2025 Newsletters (Nov 2024 to Oct 2025)',link:'',date:'2025-10-31'}]});
+let S=fresh();
+const $=i=>document.getElementById(i);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const mon=d=>new Date(d+'T12:00').toLocaleString('en-US',{month:'short'});
+const day=d=>Number(d.slice(8,10));
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+const done=i=>{if(!S.done.includes(i))S.done.push(i)};
+const COLS={events:{name:'Events',one:'event'},officers:{name:'Officers',one:'officer'},news:{name:'News',one:'newsletter'}};
+const FIELDS={
+ events:[['title','Title','text','Shown as the heading on the home and Events pages.'],['start','Date','date','First day.'],['time','Start time','time','Optional. Korea time.'],['end','End date','date','Optional. Leave blank for one day.'],['place','Place','text',''],['summary','Summary','textarea','One or two sentences.'],['page','Event page','select','Which page the event links to.'],['status','Registration','status','Shows an Open badge.']],
+ officers:[['role','Office','text',''],['name','Name','text','Without "Bro."; the site adds it.']],
+ news:[['title','Title','text',''],['link','PDF or link','text','The IT lead uploads PDFs; paste the link here.'],['date','Issue date','date','']]};
+
+function steps(){const now=S.done.length;$('steps').innerHTML=STEPS.map((s,i)=>`<li class="${S.done.includes(i)?'done':i===now?'now':''}">${i+1}. ${esc(s)}</li>`).join('')}
+
+function editor(){
+ $('who').textContent=S.signed?'Signed in as editor@chapter (invited)':'Not signed in';
+ if(!S.signed){$('ed').innerHTML=`<div class="signin"><h2>You're invited</h2>
+  <div class="mail"><b>Invitation to edit lambdaxi1911.com</b>The IT lead invited you to edit the chapter website. Open the link and sign in with this email address. No GitHub account needed.</div>
+  <button class="btn pri" id="open">Open the invitation</button></div>`;return}
+ const c=S.col,items=S[c]||[];
+ const side=`<nav class="side" aria-label="Content">${Object.entries(COLS).map(([k,v])=>`<button data-col="${k}" aria-current="${k===c}">${v.name}</button>`).join('')}</nav>`;
+ let main;
+ if(!c){main=`<h2>What would you like to update?</h2><p>Pick Events, Officers or News on the left.</p>`}
+ else if(S.edit===null){
+  const sorted=items.map((x,i)=>[x,i]);
+  if(c==='events')sorted.sort((a,b)=>b[0].start.localeCompare(a[0].start));
+  main=`<div class="row"><h2>${COLS[c].name}</h2><button class="btn pri" id="add">Add ${COLS[c].one}</button></div>
+  <ul class="list">${sorted.map(([x,i])=>`<li><button data-i="${i}"><span class="t">${esc(x.title||x.role)}</span><span class="m">${esc(c==='events'?x.start:c==='officers'?x.name:x.date)}</span></button></li>`).join('')}</ul>
+  ${S.msg?`<div class="status ${S.msg.ok?'ok':''}">${esc(S.msg.text)}${S.msg.p!=null?`<div class="prog"><i style="width:${S.msg.p}%"></i></div>`:''}</div>`:''}`;
+ } else {
+  const x=S.edit==='new'?{}:items[S.edit];
+  main=`<div class="row"><button class="btn" id="back">Back to ${COLS[c].name}</button></div>
+  <h2>${S.edit==='new'?'New '+COLS[c].one:'Edit '+COLS[c].one}</h2>
+  <form id="f">${FIELDS[c].map(([k,l,t,h])=>field(k,l,t,h,x[k])).join('')}
+  <div class="row"><button class="btn pri" type="submit">Save</button>${S.edit!=='new'?'<button class="btn del" type="button" id="delete">Delete</button>':''}</div></form>`;
+ }
+ $('ed').innerHTML=`<div class="editor">${side}<div class="main">${main}</div></div>`;
+}
+function field(k,l,t,h,v){
+ const id='f_'+k,help=h?`<small>${esc(h)}</small>`:'';
+ if(t==='textarea')return `<label for="${id}">${l}${help}<textarea id="${id}" name="${k}">${esc(v)}</textarea></label>`;
+ if(t==='select')return `<label for="${id}">${l}${help}<select id="${id}" name="${k}">${Object.entries(PAGES).map(([p,n])=>`<option value="${p}"${p===v?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+ if(t==='status')return `<label for="${id}">${l}${help}<select id="${id}" name="${k}"><option value="">Not open</option><option value="open"${v==='open'?' selected':''}>Open</option></select></label>`;
+ return `<label for="${id}">${l}${help}<input id="${id}" name="${k}" type="${t}" value="${esc(v)}"${k==='title'||k==='start'||k==='role'||k==='name'?' required':''}></label>`;
+}
+
+function site(flash){
+ const nav=['Home','History','Leadership','Programs','Scholarships','Events','Gallery','News','Contact'];
+ const on={events:'Home',officers:'Leadership',news:'News'}[S.col];
+ let body;
+ if(S.col==='officers')body=`<section><h2>Executive officers</h2><div class="off">${S.officers.map((o,i)=>`<div class="${flash===i?'flash':''}"><small>${esc(o.role)}</small>Bro. ${esc(o.name)}</div>`).join('')}</div></section>`;
+ else if(S.col==='news')body=`<section class="news"><h2>News and newsletters</h2>${[...S.news].sort((a,b)=>b.date.localeCompare(a.date)).map(n=>`<div class="ev ${flash===S.news.indexOf(n)?'flash':''}"><div><h3>${esc(n.title)}</h3><p>${n.date?esc(nice(n.date)):''}${n.link?' · <a href="'+esc(n.link)+'">Read</a>':''}</p></div></div>`).join('')}</section>`;
+ else{const t=today(),up=S.events.map((e,i)=>[e,i]).filter(([e])=>(e.end||e.start)>=t).sort((a,b)=>a[0].start.localeCompare(b[0].start));
+  body=`<section><h2>Upcoming events</h2>${up.length?up.map(([e,i])=>`<div class="ev ${flash===i?'flash':''}"><div class="tile">${esc(mon(e.start))}<b>${day(e.start)}</b></div><div><h3>${esc(e.title)} ${e.status==='open'?'<span class="pill">Registration open</span>':''}</h3><p>${esc(nice(e.start))}${e.time?', '+esc(e.time):''}${e.end&&e.end!==e.start?' to '+esc(nice(e.end)):''}</p><p>${esc(e.place||'')}</p><p>${esc(e.summary||'')}</p></div></div>`).join(''):'<p class="empty">No upcoming events.</p>'}</section>`}
+ $('site').innerHTML=`<header><b>Lambda Xi Chapter</b><span>Omega Psi Phi Fraternity, Inc.</span></header><nav>${nav.map(n=>`<a href="#" class="${n===on?'on':''}" tabindex="-1">${n}</a>`).join('')}</nav>${body}`;
+}
+
+function draw(flash){steps();editor();site(flash)}
+
+function save(form){
+ const c=S.col,x={};new FormData(form).forEach((v,k)=>x[k]=String(v).trim());
+ let idx;if(S.edit==='new'){S[c].push(x);idx=S[c].length-1}else{S[c][S.edit]={...S[c][S.edit],...x};idx=S.edit}
+ if(c==='events'&&S.edit==='new')done(2);done(3);
+ S.edit=null;S.msg={text:'Saved. The site is rebuilding, about a minute on the real site.',p:0};
+ $('build').textContent='Rebuilding';draw();
+ let p=0;const tick=setInterval(()=>{p+=20;S.msg.p=p;const bar=document.querySelector('.prog i');if(bar)bar.style.width=p+'%';
+  if(p>=100){clearInterval(tick);S.msg={ok:true,text:'Live. Your change is on the site now.'};$('build').textContent='Live';done(4);draw(idx)}},500);
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,a');if(!b)return;
+ if(b.matches('.site a')){e.preventDefault();return}
+ if(b.id==='open'){S.signed=true;done(0);draw();return}
+ if(b.dataset.col){S.col=b.dataset.col;S.edit=null;S.msg=null;if(S.col==='events')done(1);draw();return}
+ if(b.id==='add'){S.edit='new';S.msg=null;draw();$('f_'+FIELDS[S.col][0][0])?.focus();return}
+ if(b.dataset.i!=null){S.edit=Number(b.dataset.i);S.msg=null;draw();return}
+ if(b.id==='back'){S.edit=null;draw();return}
+ if(b.id==='delete'){S[S.col].splice(S.edit,1);S.edit=null;S.msg={ok:true,text:'Deleted. On the real site this also publishes.'};draw();return}
+});
+document.addEventListener('submit',e=>{e.preventDefault();save(e.target)});
+draw();
+}
+</script>
+</body>
+</html>
