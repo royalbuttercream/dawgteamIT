@@ -197,6 +197,21 @@ for (const r of redirects) {
 }
 console.log(`site: ${pageSources.filter((k) => !PAGES[k].draft).length} pages, ${stubs} redirect stubs, ${allAssets.size} assets in docs/`);
 
+// Static files (mock-src/static/) are copied into docs/ as they are, e.g. static/training/index.html
+// is served at /training/. A file that would overwrite a built page fails the build.
+const staticDir = join(SRC, 'static');
+if (existsSync(staticDir)) {
+  const files = readdirSync(staticDir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile());
+  for (const f of files) {
+    const rel = posix.join(posix.relative(staticDir, f.parentPath).split('\\').join('/'), f.name);
+    const to = join(siteRoot, rel);
+    if (existsSync(to)) throw new Error(`static/${rel} would overwrite a built file in docs/`);
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(join(f.parentPath, f.name), to);
+  }
+  console.log(`static: ${files.length} file(s) from mock-src/static/ copied into docs/`);
+}
+
 // Review hub: one page listing every built mock with its status (tooling/mock-src/data/status.json).
 const statusPath = join(SRC, 'data', 'status.json');
 const status = existsSync(statusPath) ? JSON.parse(readFileSync(statusPath, 'utf8')) : {};
