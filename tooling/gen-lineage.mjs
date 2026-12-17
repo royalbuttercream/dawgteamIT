@@ -112,7 +112,7 @@ const basileiPage = `<!DOCTYPE html>
       <nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="{{href:leadership}}">Leadership and Lineage</a></li><li aria-current="page">Past Basilei</li></ol></nav>
       <p class="eyebrow">Our Legacy</p>
       <h1>Past Basilei</h1>
-      <p>Honoring the brothers who have led the chapter as Basileus since 1977. Representing ${basilei.length} recorded years of leadership, the mantle of presiding officer is currently held by Brother Eugene Gibbs.</p>
+      <p>Honoring the brothers who have led the chapter as Basileus since 1977. Representing ${basilei.length} recorded years of leadership, the mantle of presiding officer is currently held by Brother ${basilei[basilei.length - 1].name}.</p>
     </div>
   </div>
 
